@@ -42,27 +42,23 @@ const TIMER_RETRY: usize = 2;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[repr(usize)]
 enum MenuAction {
-    StatusRender = 0,
-    StatusCapture = 1,
-    ToggleEnabled = 2,
-    ToggleSyncComms = 3,
-    ToggleAutostart = 4,
-    SyncNow = 5,
-    OpenSoundSettings = 6,
-    Exit = 7,
+    ToggleEnabled = 0,
+    ToggleSyncComms = 1,
+    ToggleAutostart = 2,
+    SyncNow = 3,
+    OpenSoundSettings = 4,
+    Exit = 5,
 }
 
 impl MenuAction {
     fn from_usize(v: usize) -> Option<Self> {
         match v {
-            0 => Some(Self::StatusRender),
-            1 => Some(Self::StatusCapture),
-            2 => Some(Self::ToggleEnabled),
-            3 => Some(Self::ToggleSyncComms),
-            4 => Some(Self::ToggleAutostart),
-            5 => Some(Self::SyncNow),
-            6 => Some(Self::OpenSoundSettings),
-            7 => Some(Self::Exit),
+            0 => Some(Self::ToggleEnabled),
+            1 => Some(Self::ToggleSyncComms),
+            2 => Some(Self::ToggleAutostart),
+            3 => Some(Self::SyncNow),
+            4 => Some(Self::OpenSoundSettings),
+            5 => Some(Self::Exit),
             _ => None,
         }
     }
@@ -222,62 +218,28 @@ impl HostState {
     }
 
     fn build_menu(&self) -> Menu<MenuAction> {
-        let (render_label, capture_label) = self
-            .audio
-            .as_ref()
-            .map(|a| {
-                let st = a.current_status();
-                (st.render_label, st.capture_label)
-            })
-            .unwrap_or_else(|| ("无".to_owned(), "无".to_owned()));
-
         let autostart_on = autostart::is_enabled();
 
         Menu::new()
-            .with(
-                MenuItem::action(
-                    MenuAction::StatusRender,
-                    format!("输出 · {}", truncate(&render_label, 26)),
-                )
-                .icon('\u{E767}')
-                .enabled(false),
-            )
-            .with(
-                MenuItem::action(
-                    MenuAction::StatusCapture,
-                    format!("输入 · {}", truncate(&capture_label, 26)),
-                )
-                .icon('\u{E720}')
-                .enabled(false),
-            )
-            .with_separator()
-            .with(
-                MenuItem::toggle(MenuAction::ToggleEnabled, "启用自动联动", self.cfg.enabled)
-                    .icon('\u{E71B}')
-                    .accent(self.cfg.enabled),
-            )
+            .with(MenuItem::toggle(MenuAction::ToggleEnabled, "自动同步", self.cfg.enabled).icon('\u{E895}'))
             .with(
                 MenuItem::toggle(
                     MenuAction::ToggleSyncComms,
-                    "同步默认通讯设备",
+                    "同步通讯设备",
                     self.cfg.sync_communications,
                 )
-                .icon('\u{E717}'),
+                .icon('\u{E95B}'),
             )
-            .with(
-                MenuItem::toggle(MenuAction::ToggleAutostart, "开机启动", autostart_on)
-                    .icon('\u{E770}'),
-            )
+            .with(MenuItem::toggle(MenuAction::ToggleAutostart, "开机启动", autostart_on).icon('\u{E945}'))
             .with_separator()
             .with(MenuItem::action(MenuAction::SyncNow, "立即同步").icon('\u{E72C}'))
-            .with(MenuItem::action(MenuAction::OpenSoundSettings, "打开声音设置").icon('\u{E713}'))
+            .with(MenuItem::action(MenuAction::OpenSoundSettings, "声音设置").icon('\u{E767}'))
             .with_separator()
             .with(MenuItem::action(MenuAction::Exit, "退出").icon('\u{E7E8}'))
     }
 
     fn handle_menu_action(&mut self, action: MenuAction) {
         match action {
-            MenuAction::StatusRender | MenuAction::StatusCapture => {}
             MenuAction::ToggleEnabled => {
                 self.cfg.enabled = !self.cfg.enabled;
                 self.cfg.save();
@@ -591,7 +553,7 @@ mod tests {
 
     #[test]
     fn menu_action_roundtrips() {
-        for raw in 0..=7 {
+        for raw in 0..=5 {
             let act = MenuAction::from_usize(raw).expect("valid action");
             assert_eq!(act as usize, raw);
         }
