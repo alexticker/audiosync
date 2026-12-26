@@ -1,0 +1,53 @@
+[workspace]
+members = ["crates/fluent-tray"]
+default-members = [".", "crates/fluent-tray"]
+resolver = "3"
+
+[package]
+name = "audiosync"
+version = "0.1.0"
+edition = "2024"
+description = "AudioSync — Native Windows 11 automatic speaker-to-microphone sync tray utility"
+license = "MIT"
+authors = ["alexticker"]
+
+[[bin]]
+name = "audiosync"
+path = "src/main.rs"
+
+[dependencies]
+fluent-tray = { path = "crates/fluent-tray" }
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+windows-core = "0.62"
+
+[dependencies.windows]
+version = "0.62"
+features = [
+    "Win32_Devices_FunctionDiscovery",
+    "Win32_Foundation",
+    "Win32_Graphics_Gdi",
+    "Win32_Media_Audio",
+    "Win32_System_Com",
+    "Win32_System_Com_StructuredStorage",
+    "Win32_System_LibraryLoader",
+    "Win32_System_Registry",
+    "Win32_System_Threading",
+    "Win32_System_Variant",
+    "Win32_UI_HiDpi",
+    "Win32_UI_Shell",
+    "Win32_UI_Shell_PropertiesSystem",
+    "Win32_UI_WindowsAndMessaging",
+]
+
+[build-dependencies]
+png = "0.18"
+resvg = { version = "0.46", default-features = false }
+winresource = "0.1"
+
+[profile.release]
+opt-level = "z"
+lto = "fat"
+codegen-units = 1
+strip = "symbols"
+panic = "abort"
