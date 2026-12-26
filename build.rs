@@ -134,6 +134,8 @@ fn main() {
     let app_ico_path = out_dir.join("audiosync-app.ico");
     fs::write(&app_ico_path, pack_ico(&app_frames)).expect("write app ico");
 
+    let light_ink = [0u8; 3]; // black on light taskbar
+    let dark_ink = [255u8; 3]; // white on dark taskbar
     if std::env::var_os("AUDIOSYNC_EXPORT_ICONS").is_some() {
         let png512 = render_color_png(&app_tree, 512, 2);
         let _ = fs::write("assets/audiosync.png", &png512);
@@ -141,15 +143,13 @@ fn main() {
         let _ = fs::create_dir_all(&preview_dir);
         let _ = fs::write(preview_dir.join("app-512.png"), &png512);
         let _ = fs::write(preview_dir.join("app-48.png"), render_color_png(&app_tree, 48, 4));
-        let _ = fs::write(preview_dir.join("tray-on-dark-64.png"), render_mono_png(&tray_on_tree, 64, [245, 247, 252]));
-        let _ = fs::write(preview_dir.join("tray-on-light-64.png"), render_mono_png(&tray_on_tree, 64, [28, 31, 36]));
-        let _ = fs::write(preview_dir.join("tray-off-dark-64.png"), render_mono_png(&tray_off_tree, 64, [245, 247, 252]));
-        let _ = fs::write(preview_dir.join("tray-off-light-64.png"), render_mono_png(&tray_off_tree, 64, [28, 31, 36]));
+        let _ = fs::write(preview_dir.join("tray-on-dark-64.png"), render_mono_png(&tray_on_tree, 64, dark_ink));
+        let _ = fs::write(preview_dir.join("tray-on-light-64.png"), render_mono_png(&tray_on_tree, 64, light_ink));
+        let _ = fs::write(preview_dir.join("tray-off-dark-64.png"), render_mono_png(&tray_off_tree, 64, dark_ink));
+        let _ = fs::write(preview_dir.join("tray-off-light-64.png"), render_mono_png(&tray_off_tree, 64, light_ink));
     }
 
     let tray_sizes = [16usize, 20, 24, 28, 32, 36, 40, 48, 64];
-    let light_ink = [28u8, 31, 36]; // dark glyph on light taskbar
-    let dark_ink = [245u8, 247, 252]; // bright glyph on dark taskbar
 
     let tray_variants = [
         ("2", &tray_on_tree, light_ink),

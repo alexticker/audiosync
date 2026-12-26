@@ -1,20 +1,15 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
-  <defs>
-    <mask id="slash-cut">
-      <rect x="0" y="0" width="24" height="24" fill="#FFFFFF"/>
-      <line x1="3.2" y1="3.2" x2="20.8" y2="20.8" stroke="#000000" stroke-width="4.4" stroke-linecap="round"/>
-    </mask>
-  </defs>
-  <g mask="url(#slash-cut)" opacity="0.58">
-    <rect x="9" y="3" width="6" height="10" rx="3" fill="#000000"/>
-    <path d="M 6.5 10.5 A 5.5 5.5 0 0 0 17.5 10.5"
-          fill="none" stroke="#000000" stroke-width="1.9" stroke-linecap="round"/>
-    <line x1="12" y1="16" x2="12" y2="20" stroke="#000000" stroke-width="1.9" stroke-linecap="round"/>
-    <line x1="8.5" y1="20.2" x2="15.5" y2="20.2" stroke="#000000" stroke-width="1.9" stroke-linecap="round"/>
-    <path d="M 3.8 7.2 A 9.2 9.2 0 0 0 3.8 14.8"
-          fill="none" stroke="#000000" stroke-width="1.8" stroke-linecap="round"/>
-    <path d="M 20.2 7.2 A 9.2 9.2 0 0 1 20.2 14.8"
-          fill="none" stroke="#000000" stroke-width="1.8" stroke-linecap="round"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">
+  <g fill="#000000" transform="translate(0 0.666667)">
+    <path fill-rule="evenodd" d="
+      M8 14.3 C3 14.3 .45 12.62 .45 9.86 Q.45 8 1.72 6.34
+      Q1.75 4.25 2.76 2.35 Q3.34 1.2 4.46 1.98 L6.59 3.6
+      Q8 3.38 9.41 3.6 L11.54 1.98 Q12.66 1.2 13.24 2.35
+      Q14.25 4.25 14.28 6.34 Q15.55 8 15.55 9.86 C15.55 12.62 13 14.3 8 14.3 Z
+      M3.06 8.85 C2.64 8.25 3.18 7.66 3.77 8.04 Q4.8 8.92 5.83 8.04
+      C6.42 7.66 6.96 8.25 6.54 8.85 Q4.8 10.91 3.06 8.85 Z
+      M12.94 8.85 C13.36 8.25 12.82 7.66 12.23 8.04 Q11.2 8.92 10.17 8.04
+      C9.58 7.66 9.04 8.25 9.46 8.85 Q11.2 10.91 12.94 8.85 Z
+      M7.29 9.67 Q8 9.49 8.71 9.67 C9.62 10 8.53 11.15 8 11.15
+      C7.47 11.15 6.38 10 7.29 9.67 Z"/>
   </g>
-  <line x1="3.5" y1="3.5" x2="20.5" y2="20.5" stroke="#000000" stroke-width="1.9" stroke-linecap="round"/>
 </svg>

@@ -220,30 +220,19 @@ impl HostState {
     fn build_menu(&self) -> Menu<MenuAction> {
         let autostart_on = autostart::is_enabled();
 
-        // Official Windows 11 Segoe Fluent Icons glyphs matching WinUI 3 MenuFlyout:
-        // E720 Microphone, E95B Headset, E945 LightningBolt, E72C Refresh, E767 Volume, E7E8 PowerButton
         Menu::new()
-            .with(
-                MenuItem::toggle(MenuAction::ToggleEnabled, "自动匹配麦克风", self.cfg.enabled)
-                    .icon('\u{E720}'),
-            )
-            .with(
-                MenuItem::toggle(
-                    MenuAction::ToggleSyncComms,
-                    "同步通话设备",
-                    self.cfg.sync_communications,
-                )
-                .icon('\u{E95B}'),
-            )
-            .with(
-                MenuItem::toggle(MenuAction::ToggleAutostart, "开机启动", autostart_on)
-                    .icon('\u{E945}'),
-            )
+            .with(MenuItem::toggle(MenuAction::ToggleEnabled, "自动匹配麦克风", self.cfg.enabled))
+            .with(MenuItem::toggle(
+                MenuAction::ToggleSyncComms,
+                "同步通话设备",
+                self.cfg.sync_communications,
+            ))
+            .with(MenuItem::toggle(MenuAction::ToggleAutostart, "开机启动", autostart_on))
             .with_separator()
-            .with(MenuItem::action(MenuAction::SyncNow, "立即匹配").icon('\u{E72C}'))
-            .with(MenuItem::action(MenuAction::OpenSoundSettings, "声音设置…").icon('\u{E767}'))
+            .with(MenuItem::action(MenuAction::SyncNow, "立即匹配"))
+            .with(MenuItem::action(MenuAction::OpenSoundSettings, "声音设置…"))
             .with_separator()
-            .with(MenuItem::action(MenuAction::Exit, "退出").icon('\u{E7E8}'))
+            .with(MenuItem::action(MenuAction::Exit, "退出"))
     }
 
     fn handle_menu_action(&mut self, action: MenuAction) {
