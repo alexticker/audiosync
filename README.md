@@ -5,26 +5,43 @@
 <h1 align="center">AudioSync</h1>
 
 <p align="center">
-  原生 Windows 11 扬声器与麦克风自动联动托盘工具，基于 Rust 与 <code>fluent-tray</code> 构建。
+  Automatically switches your default Windows microphone to match the speaker you pick.
+</p>
+
+<p align="center">
+  <strong>English</strong> · <a href="README.zh-CN.md">简体中文</a>
+</p>
+
+<p align="center">
+  <a href="#how-it-works">How It Works</a> ·
+  <a href="#features">Features</a> ·
+  <a href="#build">Build</a>
 </p>
 
 ---
 
-## 主要功能
+## How It Works
 
-- **零轮询自动联动**：通过 Windows Core Audio `IMMNotificationClient` 监听默认输出设备切换，自动匹配同名硬件的麦克风并切换默认输入设备（支持无线耳机/声霸延迟唤醒二次重试）。
-- **同步默认通讯设备**：可选在切换默认输出/输入时一并同步「默认通讯设备」，避免语音软件串设备。
-- **原生 WinUI 3 亚克力托盘菜单**：基于 [`fluent-tray`](crates/fluent-tray)（`DesktopAcrylic` + `ThemeShadow`），完美适配 Windows 11 任务栏与 `^` 溢出托盘、系统深浅色与强调色，支持：
-  - 实时显示当前输出 / 输入设备
-  - **启用 / 禁用**自动联动（中键托盘图标亦可快速切换）
-  - **同步默认通讯设备**开关
-  - **开机启动**开关（`HKCU\...\Run`）
-  - 一键立即同步 & 打开 Windows 声音设置
-- **自适应高清图标**：内置 Fluent 2 彩色应用图标与 4× 超采样自适应单色任务栏托盘图标（自动跟随系统任务栏深浅色、DPI 以及启用/禁用状态）。
+Windows keeps playback (speaker) and recording (microphone) defaults independent: switching from a wireless headset to a soundbar with a built-in mic leaves the microphone stuck on the headset.
 
-## 从源码构建
+AudioSync listens to Windows Core Audio endpoint change notifications in the background with zero polling:
 
-需要 Windows、Rust 1.88+（MSVC 工具链）与 Windows SDK：
+- When you switch your default output device, AudioSync looks for an active microphone on the same hardware adapter and sets it as the default input device.
+- When you switch to an output-only device (such as a monitor or S/PDIF output), your current microphone is left untouched.
+- If a wireless or USB device brings its microphone online slightly after its speaker, AudioSync retries once automatically.
+
+## Features
+
+- **Automatic speaker-to-mic sync** — Switches the default microphone whenever you change speakers from Windows Settings or the Quick Settings volume flyout.
+- **Communications device sync** — Optionally keeps Windows' Default Communications playback and recording devices aligned as well, preventing voice apps from routing to the previous device.
+- **Native Windows 11 system tray** — Adaptive monochrome tray icon (Light/Dark taskbar, per-monitor DPI, enabled/disabled state) with a native Windows 11 acrylic context menu for toggling sync, communications sync, and launch at sign-in. Middle-click the tray icon to quickly enable or disable sync; hover to see the current output and input devices.
+- **Lightweight & standalone** — Single-file Rust executable with low memory usage and no background polling.
+
+Settings are saved automatically to `%APPDATA%\AudioSync\config.json`.
+
+## Build
+
+Requires Windows, Rust 1.88+ (MSVC toolchain), Visual Studio C++ Build Tools, and the Windows SDK:
 
 ```powershell
 cargo build -p audiosync --release --locked
@@ -32,12 +49,8 @@ cargo test --workspace --locked
 cargo clippy --workspace --all-targets --locked -- -D warnings
 ```
 
-编译产物位于 `target\release\audiosync.exe`。
+The executable is written to `target\release\audiosync.exe`.
 
-## 配置文件
-
-设置自动保存至 `%APPDATA%\AudioSync\config.json`。
-
-## 许可证
+## License
 
 [MIT](LICENSE)
