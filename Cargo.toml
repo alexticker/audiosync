@@ -5,7 +5,8 @@ resolver = "3"
 
 [package]
 name = "audiosync"
-version = "0.1.0"
+# YY.MDD.N — release date and daily release number, starting at 1.
+version = "26.1227.1"
 edition = "2024"
 description = "AudioSync — Native Windows 11 automatic speaker-to-microphone sync tray utility"
 license = "MIT"

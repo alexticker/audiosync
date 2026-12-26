@@ -113,7 +113,7 @@ fn main() {
         "assets/audiosync.svg",
         "assets/tray-enabled.svg",
         "assets/tray-disabled.svg",
-        "assets/audiosync.manifest",
+        "assets/audiosync.manifest.in",
     ] {
         println!("cargo:rerun-if-changed={path}");
     }
@@ -170,7 +170,14 @@ fn main() {
             fs::write(&path, pack_ico(&frames)).expect("write tray ico");
             res.set_icon_with_id(path.to_str().unwrap(), id);
         }
-        res.set_manifest_file("assets/audiosync.manifest")
+        // winresource derives the three-part display strings and four-part numeric
+        // versions from Cargo. The manifest also requires a fourth component.
+        let manifest_version = concat!(env!("CARGO_PKG_VERSION"), ".0");
+        let manifest = include_str!("assets/audiosync.manifest.in")
+            .replace("@VERSION@", manifest_version);
+        let manifest_path = out_dir.join("audiosync.manifest");
+        fs::write(&manifest_path, manifest).expect("write app manifest");
+        res.set_manifest_file(manifest_path.to_str().unwrap())
             .set("ProductName", "AudioSync")
             .set("FileDescription", "AudioSync — Automatic Speaker & Microphone Sync")
             .set("LegalCopyright", "Copyright (c) 2026 alexticker")
