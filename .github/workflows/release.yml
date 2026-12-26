@@ -1,0 +1,131 @@
+name: Publish Windows release
+run-name: Release ${{ inputs.tag || github.ref_name }}
+
+on:
+  push:
+    tags: ['v*.*.*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing stable tag to build (e.g. v26.1227.1)
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
+env:
+  TAG: ${{ inputs.tag || github.ref_name }}
+
+jobs:
+  build:
+    if: github.event_name == 'workflow_dispatch' || !github.event.deleted
+    name: Build ${{ matrix.arch }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x64
+            runner: windows-latest
+            target: x86_64-pc-windows-msvc
+          - arch: arm64
+            runner: windows-11-arm
+            target: aarch64-pc-windows-msvc
+    runs-on: ${{ matrix.runner }}
+    env:
+      TARGET: ${{ matrix.target }}
+      ARCH: ${{ matrix.arch }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/tags/${{ env.TAG }}
+          persist-credentials: false
+      - name: Check release version, test and build
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          rustup toolchain install stable --profile minimal --target $env:TARGET
+          $meta = cargo +stable metadata --locked --no-deps --format-version 1 | ConvertFrom-Json
+          $version = ($meta.packages | Where-Object name -eq 'audiosync').version
+          if ($version -notmatch '^[0-9]+\.[0-9]+\.[0-9]+$' -or $env:TAG -cne "v$version") {
+            throw "Expected a stable tag matching Cargo.toml (v$version)"
+          }
+
+          cargo +stable test --workspace --locked --target $env:TARGET
+          $env:CARGO_ENCODED_RUSTFLAGS = @(
+            '-C', 'link-arg=/OPT:REF',
+            '-C', 'link-arg=/OPT:ICF=10',
+            '-C', 'link-arg=/PDBALTPATH:%_PDB%',
+            "--remap-path-prefix=$env:USERPROFILE=.",
+            "--remap-path-prefix=$env:GITHUB_WORKSPACE=."
+          ) -join [char]31
+          cargo +stable build --release --locked --package audiosync --target $env:TARGET
+          $exe = Get-Item "target/$env:TARGET/release/audiosync.exe"
+          $bytes = [IO.File]::ReadAllBytes($exe.FullName)
+          $machine = [BitConverter]::ToUInt16($bytes, [BitConverter]::ToInt32($bytes, 60) + 4)
+          $expected = @{ x64 = 0x8664; arm64 = 0xAA64 }
+          if ($machine -ne $expected[$env:ARCH] -or $exe.VersionInfo.ProductVersion -ne $version) {
+            throw "Unexpected architecture or version in $exe"
+          }
+          Copy-Item -LiteralPath $exe.FullName -Destination "audiosync-$env:ARCH.exe"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: audiosync-${{ matrix.arch }}
+          path: audiosync-${{ matrix.arch }}.exe
+          if-no-files-found: error
+
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: audiosync-*
+          path: dist
+          merge-multiple: true
+      - name: Publish both binaries and SHA-256 checksums
+        working-directory: dist
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          files=(audiosync-x64.exe audiosync-arm64.exe)
+          sha256sum "${files[@]}" > SHA256SUMS.txt
+          files+=(SHA256SUMS.txt)
+
+          # A manual rebuild keeps the existing release body and any older download links.
+          if gh release view "$TAG" --json id >/dev/null 2>&1; then
+            gh release upload "$TAG" "${files[@]}" --clobber
+            exit 0
+          fi
+
+          ref=$(gh api "repos/$GH_REPO/git/ref/tags/$TAG")
+          if [[ $(jq -r .object.type <<< "$ref") == tag ]]; then
+            sha=$(jq -r .object.sha <<< "$ref")
+            gh api "repos/$GH_REPO/git/tags/$sha" --jq .message > notes.md
+            sed -i '/^-----BEGIN .*SIGNATURE-----/,$d' notes.md
+          fi
+          if [[ ! -s notes.md ]] || [[ $(cat notes.md) == "$TAG" ]]; then
+            gh api "repos/$GH_REPO/releases/generate-notes" -f tag_name="$TAG" --jq .body > notes.md
+          fi
+          if ! grep -Eiq '^#+ +Download' notes.md; then
+            url="https://github.com/$GH_REPO/releases/download/$TAG"
+            cat >> notes.md <<EOF
+
+          ## Download
+
+          Choose [Windows x64]($url/audiosync-x64.exe) for Intel or AMD PCs, or [Windows ARM64]($url/audiosync-arm64.exe) for Windows on Arm. Run the executable directly without installing it.
+
+          [SHA-256 checksums]($url/SHA256SUMS.txt)
+          EOF
+          fi
+          gh release create "$TAG" "${files[@]}" --verify-tag --title "$TAG" --notes-file notes.md
