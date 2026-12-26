@@ -1,0 +1,107 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <!-- Upper orbital sync arc: luminous sky-azure to vibrant cobalt -->
+    <linearGradient id="arc-top" gradientUnits="userSpaceOnUse" x1="76" y1="184" x2="428" y2="148">
+      <stop offset="0%" stop-color="#8BE9FF"/>
+      <stop offset="52%" stop-color="#38BDF8"/>
+      <stop offset="100%" stop-color="#2563EB"/>
+    </linearGradient>
+    <linearGradient id="arc-top-sheen" gradientUnits="userSpaceOnUse" x1="92" y1="145" x2="365" y2="112">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.68"/>
+      <stop offset="58%" stop-color="#E0F2FE" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#38BDF8" stop-opacity="0"/>
+    </linearGradient>
+
+    <!-- Lower orbital sync arc: luminous mint-aqua to rich emerald-teal -->
+    <linearGradient id="arc-bot" gradientUnits="userSpaceOnUse" x1="436" y1="328" x2="84" y2="364">
+      <stop offset="0%" stop-color="#7AF5E6"/>
+      <stop offset="52%" stop-color="#2DD4BF"/>
+      <stop offset="100%" stop-color="#0D9488"/>
+    </linearGradient>
+    <linearGradient id="arc-bot-sheen" gradientUnits="userSpaceOnUse" x1="420" y1="367" x2="147" y2="400">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.58"/>
+      <stop offset="58%" stop-color="#CCFBF1" stop-opacity="0.18"/>
+      <stop offset="100%" stop-color="#14B8A6" stop-opacity="0"/>
+    </linearGradient>
+
+    <!-- Central Fluent 2 Acoustic Medallion -->
+    <linearGradient id="core-rim" gradientUnits="userSpaceOnUse" x1="160" y1="138" x2="352" y2="378">
+      <stop offset="0%" stop-color="#67E8F9"/>
+      <stop offset="48%" stop-color="#2563EB"/>
+      <stop offset="100%" stop-color="#1E3A8A"/>
+    </linearGradient>
+    <linearGradient id="core-pearl" gradientUnits="userSpaceOnUse" x1="168" y1="144" x2="344" y2="366">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="30%" stop-color="#E0F4FF"/>
+      <stop offset="72%" stop-color="#93C5FD"/>
+      <stop offset="100%" stop-color="#3B82F6"/>
+    </linearGradient>
+    <radialGradient id="core-fill" cx="32%" cy="24%" r="82%">
+      <stop offset="0%" stop-color="#7AEFFF"/>
+      <stop offset="30%" stop-color="#38BDF8"/>
+      <stop offset="68%" stop-color="#2563EB"/>
+      <stop offset="100%" stop-color="#1D3A8A"/>
+    </radialGradient>
+
+    <!-- Sculpted pearl-white microphone (userSpaceOnUse so lines never collapse) -->
+    <linearGradient id="mic-body" gradientUnits="userSpaceOnUse" x1="232" y1="184" x2="280" y2="268">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="68%" stop-color="#F0F9FF"/>
+      <stop offset="100%" stop-color="#CBE8FF"/>
+    </linearGradient>
+    <linearGradient id="mic-stand" gradientUnits="userSpaceOnUse" x1="256" y1="238" x2="256" y2="322">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="100%" stop-color="#BAE6FD"/>
+    </linearGradient>
+
+    <!-- Generously padded Fluent contact shadows -->
+    <filter id="arc-shadow" x="-35%" y="-35%" width="170%" height="170%" color-interpolation-filters="sRGB">
+      <feDropShadow dx="0" dy="8" stdDeviation="8" flood-color="#0E2A63" flood-opacity="0.20"/>
+    </filter>
+    <filter id="core-shadow" x="-30%" y="-30%" width="160%" height="160%" color-interpolation-filters="sRGB">
+      <feDropShadow dx="0" dy="10" stdDeviation="11" flood-color="#0B245A" flood-opacity="0.28"/>
+    </filter>
+    <filter id="mic-shadow" x="-35%" y="-35%" width="170%" height="170%" color-interpolation-filters="sRGB">
+      <feDropShadow dx="0" dy="4" stdDeviation="5" flood-color="#0F255E" flood-opacity="0.26"/>
+    </filter>
+  </defs>
+
+  <!-- Upper orbital sync arc (sweeping clockwise toward 2 o'clock) -->
+  <g filter="url(#arc-shadow)">
+    <path d="M 76.1 183.3 A 194 194 0 0 1 403.5 130.0"
+          fill="none" stroke="url(#arc-top)" stroke-width="34" stroke-linecap="round"/>
+    <path d="M 83 175 A 194 194 0 0 1 384 114"
+          fill="none" stroke="url(#arc-top-sheen)" stroke-width="8" stroke-linecap="round"/>
+    <!-- Precision rounded directional arrowhead -->
+    <polygon points="424,160 417,104 373,139"
+             fill="url(#arc-top)" stroke="url(#arc-top)" stroke-width="15" stroke-linejoin="round"/>
+  </g>
+
+  <!-- Lower orbital sync arc (180-deg symmetric twin sweeping toward 8 o'clock) -->
+  <g filter="url(#arc-shadow)">
+    <path d="M 435.9 328.7 A 194 194 0 0 1 108.5 382.0"
+          fill="none" stroke="url(#arc-bot)" stroke-width="34" stroke-linecap="round"/>
+    <path d="M 429 337 A 194 194 0 0 1 128 398"
+          fill="none" stroke="url(#arc-bot-sheen)" stroke-width="8" stroke-linecap="round"/>
+    <polygon points="88,352 95,408 139,373"
+             fill="url(#arc-bot)" stroke="url(#arc-bot)" stroke-width="15" stroke-linejoin="round"/>
+  </g>
+
+  <!-- Central Fluent 2 Acoustic Medallion -->
+  <circle cx="256" cy="260" r="122" fill="url(#core-rim)" filter="url(#core-shadow)"/>
+  <circle cx="256" cy="254" r="114" fill="url(#core-pearl)"/>
+  <circle cx="256" cy="254" r="104" fill="url(#core-fill)"/>
+
+  <!-- Subtle glass highlight crescent -->
+  <path d="M 180 220 A 88 88 0 0 1 308 179"
+        fill="none" stroke="#FFFFFF" stroke-opacity="0.30" stroke-width="7" stroke-linecap="round"/>
+
+  <!-- Sculpted Pearl-White Studio Microphone -->
+  <g filter="url(#mic-shadow)">
+    <rect x="232" y="182" width="48" height="82" rx="24" fill="url(#mic-body)"/>
+    <line x1="244" y1="208" x2="268" y2="208" stroke="#2563EB" stroke-opacity="0.24" stroke-width="5" stroke-linecap="round"/>
+    <line x1="244" y1="223" x2="268" y2="223" stroke="#2563EB" stroke-opacity="0.20" stroke-width="5" stroke-linecap="round"/>
+    <path d="M 210 242 A 46 46 0 0 0 302 242 M 256 288 V 315 M 230 315 H 282"
+          fill="none" stroke="url(#mic-stand)" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+</svg>
