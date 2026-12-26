@@ -8,7 +8,7 @@ use crate::audio::{
 use crate::autostart;
 use crate::config::AppConfig;
 use crate::tray::{TrayIcon, WM_AUDIOSYNC_TRAY, monitor_dpi, system_taskbar_light_theme};
-use fluent_tray::{ContextMenu, Menu, MenuItem, ShowOptions, SvgIcon, Theme};
+use fluent_tray::{ContextMenu, Menu, MenuItem, ShowOptions, Theme};
 use std::cell::RefCell;
 use std::mem::size_of;
 use std::rc::Rc;
@@ -38,17 +38,6 @@ const NIN_KEYSELECT: u32 = NIN_SELECT | 1;
 const WM_TRAY_ACTION: u32 = WM_APP + 30;
 const TIMER_DEBOUNCE: usize = 1;
 const TIMER_RETRY: usize = 2;
-
-const ICON_MIC: &str = "M12 3a3 3 0 0 0-3 3v5.5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3ZM18 10.5v1a6 6 0 0 1-12 0v-1M12 17.5v3.5M8.5 21h7";
-const ICON_HEADSET: &str = "M4 14v-2a8 8 0 0 1 16 0v2M4 14a2 2 0 0 1 2-2h1a1 1 0 0 1 1 1v4a1 1 0 0 1-1 1H6a2 2 0 0 1-2-2v-2ZM16 13a1 1 0 0 1 1-1h1a2 2 0 0 1 2 2v2a2 2 0 0 1-2 2h-1a1 1 0 0 1-1-1v-4ZM18 18v.5a2.5 2.5 0 0 1-2.5 2.5H13";
-const ICON_STARTUP: &str = "M13 3L4.5 13.5H12L11 21L19.5 10.5H12L13 3Z";
-const ICON_REFRESH: &str = "M20 12a8 8 0 1 1-2.34-5.66L20 8.5M20 4v4.5h-4.5";
-const ICON_SOUND: &str = "M12.2 5.5L7.7 9H4.7a1 1 0 0 0-1 1v4a1 1 0 0 0 1 1h3L12.2 18.5V5.5ZM16.2 9.2a4 4 0 0 1 0 5.6M19 6.8a7.5 7.5 0 0 1 0 10.4";
-const ICON_POWER: &str = "M12 3.5v8.5M6.7 6.7a7.5 7.5 0 1 0 10.6 0";
-
-fn menu_icon(path: &str) -> SvgIcon {
-    SvgIcon::stroke(path, 1.75).viewbox(24.0)
-}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[repr(usize)]
@@ -231,10 +220,12 @@ impl HostState {
     fn build_menu(&self) -> Menu<MenuAction> {
         let autostart_on = autostart::is_enabled();
 
+        // Official Windows 11 Segoe Fluent Icons glyphs matching WinUI 3 MenuFlyout:
+        // E720 Microphone, E95B Headset, E945 LightningBolt, E72C Refresh, E767 Volume, E7E8 PowerButton
         Menu::new()
             .with(
                 MenuItem::toggle(MenuAction::ToggleEnabled, "自动匹配麦克风", self.cfg.enabled)
-                    .icon(menu_icon(ICON_MIC)),
+                    .icon('\u{E720}'),
             )
             .with(
                 MenuItem::toggle(
@@ -242,20 +233,17 @@ impl HostState {
                     "同步通话设备",
                     self.cfg.sync_communications,
                 )
-                .icon(menu_icon(ICON_HEADSET)),
+                .icon('\u{E95B}'),
             )
             .with(
                 MenuItem::toggle(MenuAction::ToggleAutostart, "开机启动", autostart_on)
-                    .icon(menu_icon(ICON_STARTUP)),
+                    .icon('\u{E945}'),
             )
             .with_separator()
-            .with(MenuItem::action(MenuAction::SyncNow, "立即匹配").icon(menu_icon(ICON_REFRESH)))
-            .with(
-                MenuItem::action(MenuAction::OpenSoundSettings, "声音设置…")
-                    .icon(menu_icon(ICON_SOUND)),
-            )
+            .with(MenuItem::action(MenuAction::SyncNow, "立即匹配").icon('\u{E72C}'))
+            .with(MenuItem::action(MenuAction::OpenSoundSettings, "声音设置…").icon('\u{E767}'))
             .with_separator()
-            .with(MenuItem::action(MenuAction::Exit, "退出").icon(menu_icon(ICON_POWER)))
+            .with(MenuItem::action(MenuAction::Exit, "退出").icon('\u{E7E8}'))
     }
 
     fn handle_menu_action(&mut self, action: MenuAction) {
