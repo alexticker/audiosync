@@ -212,6 +212,16 @@ impl AudioController {
         unsafe { self.policy.set_default_endpoint(PCWSTR(wide.as_ptr()), role) }.ok()
     }
 
+    fn sync_role(&self, flow: EDataFlow, role: ERole, target: &str) -> bool {
+        let current = unsafe { self.enumerator.GetDefaultAudioEndpoint(flow, role) }
+            .ok()
+            .and_then(|dev| read_endpoint_id(&dev));
+        if current.is_some_and(|id| id.eq_ignore_ascii_case(target)) {
+            return false;
+        }
+        self.set_default_endpoint(target, role).is_ok()
+    }
+
     pub fn current_status(&self) -> AudioStatus {
         let render_label = self
             .get_default_endpoint(eRender, eConsole)
@@ -234,17 +244,8 @@ impl AudioController {
             return SyncOutcome::NoDefaultRender;
         };
 
-        let mut changed = false;
-
-        if sync_communications {
-            let render_comm = self.get_default_endpoint(eRender, eCommunications);
-            let same_comm = render_comm
-                .as_ref()
-                .is_some_and(|c| c.id.eq_ignore_ascii_case(&render.id));
-            if !same_comm && self.set_default_endpoint(&render.id, eCommunications).is_ok() {
-                changed = true;
-            }
-        }
+        let mut changed =
+            sync_communications && self.sync_role(eRender, eCommunications, &render.id);
 
         let active_captures = self.list_active_endpoints(eCapture);
         let Some(matched_mic) = find_matching_capture(&render, &active_captures) else {
@@ -253,32 +254,9 @@ impl AudioController {
             };
         };
 
-        let cur_mic_console = self.get_default_endpoint(eCapture, eConsole);
-        let same_console = cur_mic_console
-            .as_ref()
-            .is_some_and(|c| c.id.eq_ignore_ascii_case(&matched_mic.id));
-        if !same_console {
-            let ok1 = self.set_default_endpoint(&matched_mic.id, eConsole).is_ok();
-            let ok2 = self
-                .set_default_endpoint(&matched_mic.id, eMultimedia)
-                .is_ok();
-            if ok1 || ok2 {
-                changed = true;
-            }
-        }
-
-        if sync_communications {
-            let cur_mic_comm = self.get_default_endpoint(eCapture, eCommunications);
-            let same_comm = cur_mic_comm
-                .as_ref()
-                .is_some_and(|c| c.id.eq_ignore_ascii_case(&matched_mic.id));
-            if !same_comm
-                && self
-                    .set_default_endpoint(&matched_mic.id, eCommunications)
-                    .is_ok()
-            {
-                changed = true;
-            }
+        // Windows can assign different microphones to the console and multimedia roles.
+        for &role in capture_roles(sync_communications) {
+            changed |= self.sync_role(eCapture, role, &matched_mic.id);
         }
 
         SyncOutcome::Synced {
@@ -298,14 +276,23 @@ impl Drop for AudioController {
     }
 }
 
-fn read_endpoint_info(dev: &IMMDevice) -> Option<AudioEndpoint> {
+fn capture_roles(sync_communications: bool) -> &'static [ERole] {
+    if sync_communications {
+        &[eConsole, eMultimedia, eCommunications]
+    } else {
+        &[eConsole, eMultimedia]
+    }
+}
+
+fn read_endpoint_id(dev: &IMMDevice) -> Option<String> {
     let raw_id = unsafe { dev.GetId().ok()? };
     let id = unsafe { raw_id.to_string().unwrap_or_default() };
     unsafe { windows::Win32::System::Com::CoTaskMemFree(Some(raw_id.0 as *const c_void)) };
-    if id.is_empty() {
-        return None;
-    }
+    (!id.is_empty()).then_some(id)
+}
 
+fn read_endpoint_info(dev: &IMMDevice) -> Option<AudioEndpoint> {
+    let id = read_endpoint_id(dev)?;
     let (friendly_name, adapter_prop) = match unsafe { dev.OpenPropertyStore(STGM_READ) } {
         Ok(store) => {
             let friendly = unsafe {
@@ -371,6 +358,15 @@ mod tests {
             friendly_name: friendly.into(),
             adapter_name: adapter.into(),
         }
+    }
+
+    #[test]
+    fn multimedia_is_checked_even_when_communications_sync_is_off() {
+        assert_eq!(capture_roles(false), &[eConsole, eMultimedia]);
+        assert_eq!(
+            capture_roles(true),
+            &[eConsole, eMultimedia, eCommunications]
+        );
     }
 
     #[test]

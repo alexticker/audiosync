@@ -9,9 +9,10 @@ use crate::autostart;
 use crate::config::AppConfig;
 use crate::tray::{TrayIcon, WM_AUDIOSYNC_TRAY, monitor_dpi, system_taskbar_light_theme};
 use fluent_tray::{ContextMenu, Menu, MenuItem, ShowOptions, Theme};
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::mem::size_of;
 use std::rc::Rc;
+use std::time::{Duration, Instant};
 use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, POINT, WPARAM};
 use windows::Win32::Graphics::Gdi::{
     GetMonitorInfoW, MONITOR_DEFAULTTONEAREST, MONITOR_DEFAULTTOPRIMARY, MONITORINFO,
@@ -19,6 +20,7 @@ use windows::Win32::Graphics::Gdi::{
 };
 use windows::Win32::System::Com::{COINIT_APARTMENTTHREADED, CoInitializeEx, CoUninitialize};
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
+use windows::Win32::System::Threading::{GetCurrentProcess, SetProcessWorkingSetSize};
 use windows::Win32::UI::HiDpi::GetDpiForWindow;
 use windows::Win32::UI::Shell::{NIN_SELECT, ShellExecuteW};
 use windows::Win32::UI::WindowsAndMessaging::{
@@ -38,6 +40,8 @@ const NIN_KEYSELECT: u32 = NIN_SELECT | 1;
 const WM_TRAY_ACTION: u32 = WM_APP + 30;
 const TIMER_DEBOUNCE: usize = 1;
 const TIMER_RETRY: usize = 2;
+const TIMER_MENU_IDLE: usize = 3;
+const MENU_IDLE: Duration = Duration::from_secs(3);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[repr(usize)]
@@ -68,18 +72,61 @@ thread_local! {
     /// Kept outside `HostState` and wrapped in `Rc` so Win32 callbacks fired during
     /// `show`/`hide`/`drop` never alias `&mut HostState`.
     static HOST_MENU: RefCell<Option<Rc<ContextMenu<MenuAction>>>> = const { RefCell::new(None) };
+    static MENU_RELEASE_AT: Cell<Option<Instant>> = const { Cell::new(None) };
+}
+
+fn schedule_menu_release(owner: HWND) {
+    MENU_RELEASE_AT.set(Some(Instant::now() + MENU_IDLE));
+    let ms = MENU_IDLE.as_millis() as u32;
+    unsafe { SetTimer(Some(owner), TIMER_MENU_IDLE, ms, None) };
+}
+
+fn cancel_menu_release(owner: HWND) {
+    if MENU_RELEASE_AT.take().is_some() {
+        unsafe {
+            let _ = KillTimer(Some(owner), TIMER_MENU_IDLE);
+        }
+    }
+}
+
+// KillTimer does not remove already queued WM_TIMER messages. Respect the latest close.
+fn menu_release_delay_ms(now: Instant) -> Option<u32> {
+    let remaining = MENU_RELEASE_AT.get()?.saturating_duration_since(now);
+    Some(remaining.as_nanos().div_ceil(1_000_000) as u32)
+}
+
+fn release_idle_menu(owner: HWND) {
+    let Some(ms) = menu_release_delay_ms(Instant::now()) else {
+        return;
+    };
+    if ms > 0 {
+        unsafe { SetTimer(Some(owner), TIMER_MENU_IDLE, ms, None) };
+        return;
+    }
+    cancel_menu_release(owner);
+    let menu = HOST_MENU.with(|slot| slot.borrow_mut().take_if(|menu| !menu.is_visible()));
+    if let Some(menu) = menu {
+        // Destroy the window and its graphics resources before trimming resident pages.
+        drop(menu);
+        unsafe {
+            let _ = SetProcessWorkingSetSize(GetCurrentProcess(), usize::MAX, usize::MAX);
+        }
+    }
 }
 
 fn show_context_menu(owner: HWND, pt: POINT, items: &[MenuItem<MenuAction>], from_overflow: bool) {
+    cancel_menu_release(owner);
     let mut menu = HOST_MENU.with(|slot| slot.borrow().clone());
     if menu.is_none() {
         let owner_raw = owner.0 as isize;
         match ContextMenu::<MenuAction>::builder()
             .owner_hwnd(owner_raw)
+            .on_dismiss(move || schedule_menu_release(owner))
             .on_select(move |action| {
+                schedule_menu_release(owner);
                 unsafe {
                     let _ = PostMessageW(
-                        Some(HWND(owner_raw as *mut _)),
+                        Some(owner),
                         WM_TRAY_ACTION,
                         WPARAM(action as usize),
                         LPARAM(0),
@@ -353,13 +400,14 @@ pub fn run() {
 
     let mut msg = MSG::default();
     unsafe {
-        while GetMessageW(&mut msg, None, 0, 0).as_bool() {
+        while GetMessageW(&mut msg, None, 0, 0).0 > 0 {
             let _ = TranslateMessage(&msg);
             DispatchMessageW(&msg);
         }
     }
 
     // Release fluent-tray menu before CoUninitialize tears down COM STA.
+    cancel_menu_release(hwnd);
     let menu = HOST_MENU.with(|slot| slot.borrow_mut().take());
     drop(menu);
 
@@ -380,6 +428,10 @@ unsafe extern "system" fn host_wnd_proc(
 ) -> LRESULT {
     if msg == WM_NCCREATE {
         return unsafe { DefWindowProcW(hwnd, msg, wparam, lparam) };
+    }
+    if msg == WM_TIMER && wparam.0 == TIMER_MENU_IDLE {
+        release_idle_menu(hwnd);
+        return LRESULT(0);
     }
     let ptr = unsafe { GetWindowLongPtrW(hwnd, GWLP_USERDATA) as *mut HostState };
     if ptr.is_null() {
@@ -541,6 +593,27 @@ fn truncate(s: &str, max_chars: usize) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn menu_release_follows_the_latest_close() {
+        let start = Instant::now();
+        let first_tick = start + MENU_IDLE;
+        MENU_RELEASE_AT.set(Some(first_tick));
+        assert_eq!(menu_release_delay_ms(start), Some(3000));
+
+        // Reopening cancels the timer. A second close starts a fresh grace period.
+        MENU_RELEASE_AT.set(None);
+        assert_eq!(menu_release_delay_ms(first_tick), None);
+        let next_tick = first_tick + Duration::from_secs(1);
+        MENU_RELEASE_AT.set(Some(next_tick));
+        assert_eq!(menu_release_delay_ms(first_tick), Some(1000));
+        assert_eq!(
+            menu_release_delay_ms(next_tick - Duration::from_micros(1)),
+            Some(1)
+        );
+        assert_eq!(menu_release_delay_ms(next_tick), Some(0));
+        MENU_RELEASE_AT.set(None);
+    }
 
     #[test]
     fn truncate_handles_unicode_cleanly() {

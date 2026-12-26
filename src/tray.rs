@@ -5,7 +5,7 @@ use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::System::Registry::{HKEY_CURRENT_USER, RRF_RT_REG_DWORD, RegGetValueW};
 use windows::Win32::UI::HiDpi::{GetDpiForMonitor, GetSystemMetricsForDpi, MDT_EFFECTIVE_DPI};
 use windows::Win32::UI::Shell::{
-    NIF_ICON, NIF_MESSAGE, NIF_TIP, NIM_ADD, NIM_DELETE, NIM_MODIFY, NIM_SETVERSION,
+    NIF_ICON, NIF_MESSAGE, NIF_SHOWTIP, NIF_TIP, NIM_ADD, NIM_DELETE, NIM_MODIFY, NIM_SETVERSION,
     NOTIFYICON_VERSION_4, NOTIFYICONDATAW, NOTIFYICONIDENTIFIER, Shell_NotifyIconGetRect,
     Shell_NotifyIconW,
 };
@@ -62,7 +62,7 @@ impl TrayIcon {
     pub fn add(&mut self, enabled: bool, taskbar_light: bool, dpi: u32, tooltip: &str) {
         let icon = load_tray_icon(self.instance, enabled, taskbar_light, dpi);
         let mut nid = self.base_nid();
-        nid.uFlags = NIF_MESSAGE | NIF_ICON | NIF_TIP;
+        nid.uFlags = NIF_MESSAGE | NIF_ICON | NIF_TIP | NIF_SHOWTIP;
         nid.uCallbackMessage = WM_AUDIOSYNC_TRAY;
         if let Some((h, _)) = icon {
             nid.hIcon = h;
@@ -88,7 +88,7 @@ impl TrayIcon {
             || self.current_icon.is_none();
 
         let mut nid = self.base_nid();
-        nid.uFlags = NIF_TIP;
+        nid.uFlags = NIF_TIP | NIF_SHOWTIP;
         write_tip(&mut nid.szTip, tooltip);
 
         if need_icon
