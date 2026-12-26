@@ -12,6 +12,12 @@
   <strong>English</strong> · <a href="README.zh-CN.md">简体中文</a>
 </p>
 
+<p align="center">
+  <a href="https://github.com/alexticker/audiosync/releases/latest">Download</a> ·
+  <a href="https://github.com/alexticker/audiosync/releases/latest/download/audiosync-x64.exe">Windows x64</a> ·
+  <a href="https://github.com/alexticker/audiosync/releases/latest/download/audiosync-arm64.exe">Windows ARM64</a>
+</p>
+
 ---
 
 - Switches the default microphone automatically when you select a speaker on the same hardware device; leaves the microphone unchanged for output-only devices (such as monitors).

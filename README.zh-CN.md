@@ -12,6 +12,12 @@
   <a href="README.md">English</a> · <strong>简体中文</strong>
 </p>
 
+<p align="center">
+  <a href="https://github.com/alexticker/audiosync/releases/latest">下载</a> ·
+  <a href="https://github.com/alexticker/audiosync/releases/latest/download/audiosync-x64.exe">Windows x64</a> ·
+  <a href="https://github.com/alexticker/audiosync/releases/latest/download/audiosync-arm64.exe">Windows ARM64</a>
+</p>
+
 ---
 
 - 切换默认输出设备时，自动匹配同一硬件的活跃麦克风；切到无麦克风设备（如显示器）时保持当前麦克风不变。
