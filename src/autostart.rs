@@ -1,63 +1,103 @@
+use std::os::windows::ffi::OsStrExt;
+use std::path::Path;
+use windows::Win32::Globalization::{CSTR_EQUAL, CompareStringOrdinal};
 use windows::Win32::System::Registry::{
-    HKEY, HKEY_CURRENT_USER, KEY_QUERY_VALUE, KEY_SET_VALUE, REG_SZ, RegCloseKey, RegDeleteValueW,
-    RegOpenKeyExW, RegQueryValueExW, RegSetValueExW,
+    HKEY_CURRENT_USER, REG_SZ, RRF_RT_REG_SZ, RegDeleteKeyValueW, RegGetValueW, RegSetKeyValueW,
 };
-use windows_core::w;
+use windows_core::{PCWSTR, w};
 
-const RUN_SUBKEY: windows_core::PCWSTR = w!(r"Software\Microsoft\Windows\CurrentVersion\Run");
-const VALUE_NAME: windows_core::PCWSTR = w!("AudioSync");
+const RUN_SUBKEY: PCWSTR = w!(r"Software\Microsoft\Windows\CurrentVersion\Run");
+const VALUE_NAME: PCWSTR = w!("AudioSync");
+const QUOTE: u16 = b'"' as u16;
+
+fn startup_command(exe: &Path) -> Vec<u16> {
+    let mut command = vec![QUOTE];
+    command.extend(exe.as_os_str().encode_wide());
+    command.extend([QUOTE, 0]);
+    command
+}
+
+// A portable build can be moved or renamed while the old Run value survives.
+fn matches_command(command: &[u16], exe: &[u16]) -> bool {
+    let path = match command {
+        [QUOTE, path @ .., QUOTE, 0] | [path @ .., 0] => path,
+        _ => return false,
+    };
+    !path.is_empty() && unsafe { CompareStringOrdinal(path, exe, true) == CSTR_EQUAL }
+}
 
 pub fn is_enabled() -> bool {
-    unsafe {
-        let mut hkey = HKEY::default();
-        if RegOpenKeyExW(
+    std::env::current_exe().is_ok_and(|exe| is_registered_for(&exe))
+}
+
+fn is_registered_for(exe: &Path) -> bool {
+    let path: Vec<_> = exe.as_os_str().encode_wide().collect();
+    // Allow for two quotes and the terminating NUL. A longer command cannot match.
+    let mut command = vec![0u16; path.len() + 3];
+    let mut bytes = size_of_val(command.as_slice()) as u32;
+    let status = unsafe {
+        RegGetValueW(
             HKEY_CURRENT_USER,
             RUN_SUBKEY,
-            Some(0),
-            KEY_QUERY_VALUE,
-            &mut hkey,
+            VALUE_NAME,
+            RRF_RT_REG_SZ,
+            None,
+            Some(command.as_mut_ptr().cast()),
+            Some(&mut bytes),
         )
-        .is_err()
-        {
-            return false;
-        }
-        let res = RegQueryValueExW(hkey, VALUE_NAME, None, None, None, None);
-        let _ = RegCloseKey(hkey);
-        res.is_ok()
-    }
+    };
+    status.is_ok()
+        && (bytes as usize).is_multiple_of(size_of::<u16>())
+        && matches_command(&command[..bytes as usize / size_of::<u16>()], &path)
 }
 
 pub fn set_enabled(enable: bool) -> bool {
+    if !enable {
+        return unsafe { RegDeleteKeyValueW(HKEY_CURRENT_USER, RUN_SUBKEY, VALUE_NAME).is_ok() };
+    }
+    let Ok(exe) = std::env::current_exe() else {
+        return false;
+    };
+    let command = startup_command(&exe);
     unsafe {
-        let mut hkey = HKEY::default();
-        if RegOpenKeyExW(
+        RegSetKeyValueW(
             HKEY_CURRENT_USER,
             RUN_SUBKEY,
-            Some(0),
-            KEY_SET_VALUE,
-            &mut hkey,
+            VALUE_NAME,
+            REG_SZ.0,
+            Some(command.as_ptr().cast()),
+            size_of_val(command.as_slice()) as u32,
         )
-        .is_err()
-        {
-            return false;
+        .is_ok()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn accepts_the_current_executable_with_or_without_quotes() {
+        let current: Vec<_> = r"C:\工具 目录\AudioSync-x64.exe".encode_utf16().collect();
+        let quoted = startup_command(Path::new(r"c:\工具 目录\audiosync-x64.exe"));
+        assert!(matches_command(&quoted, &current));
+        let plain: Vec<_> = "C:\\工具 目录\\AudioSync-x64.exe\0"
+            .encode_utf16()
+            .collect();
+        assert!(matches_command(&plain, &current));
+    }
+
+    #[test]
+    fn rejects_stale_paths_and_one_shot_commands() {
+        let current: Vec<_> = r"C:\Softs\audiosync-x64.exe".encode_utf16().collect();
+        for stale in [
+            r#""C:\Softs\audiosync.exe""#,
+            r#""C:\Other\audiosync-x64.exe""#,
+            r#""C:\Softs\audiosync-x64.exe" --sync-once"#,
+            "",
+        ] {
+            let command: Vec<_> = stale.encode_utf16().chain([0]).collect();
+            assert!(!matches_command(&command, &current));
         }
-        let ok = if enable {
-            if let Ok(exe) = std::env::current_exe() {
-                let cmd = format!("\"{}\"", exe.display());
-                let wide: Vec<u16> = cmd.encode_utf16().chain(std::iter::once(0)).collect();
-                let bytes = std::slice::from_raw_parts(
-                    wide.as_ptr() as *const u8,
-                    wide.len() * std::mem::size_of::<u16>(),
-                );
-                RegSetValueExW(hkey, VALUE_NAME, Some(0), REG_SZ, Some(bytes)).is_ok()
-            } else {
-                false
-            }
-        } else {
-            let _ = RegDeleteValueW(hkey, VALUE_NAME);
-            true
-        };
-        let _ = RegCloseKey(hkey);
-        ok
     }
 }

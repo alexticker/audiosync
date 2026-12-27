@@ -22,7 +22,7 @@ checksum = "47a64a0fd06e123e9e3cf3ad01432af17dcab8185e8023edcf184fe696f9675d"
 
 [[package]]
 name = "audiosync"
-version = "26.1227.2"
+version = "26.1227.3"
 dependencies = [
  "fluent-tray",
  "png 0.18.1",
